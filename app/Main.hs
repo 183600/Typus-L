@@ -40,6 +40,11 @@ data Command
   | Build { path :: Text}
   deriving (Show)
 
+data Parameter = Parameter
+  { name :: Maybe Text
+    ,type_name :: Maybe Text
+  } deriving (Show)
+
 data SmallPiece
   = Package { name :: Maybe Text}
   | Import { name :: Maybe Text}
@@ -86,15 +91,15 @@ parseLine myParseLine@ParseLine{remainingTokens = [],..} myParseLineBools = (Not
 parseLine myParseLine@ParseLine{remainingTokens = ("package":_),..} myBools = parseType (Just Package{name=Nothing}) myParseLine myBools
 parseLine myParseLine@ParseLine{remainingTokens = ("import":_),..} myBools = parseType (Just Import{name=Nothing}) myParseLine myBools
 parseLine myParseLine@ParseLine{remainingTokens = ("func":_),..} myBools = parseType (Just Func{name=Nothing}) myParseLine myBools
-parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['"']:_),..} myBools = if InsideString myBools then parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine myBools{InsideString =False} else parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine myBools{InsideString =True}--if a[b-2] == "import" then parseType DoubleQuotationMarks{name=Nothing} myParseLine myBools else 
+parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['"']:_),..} myBools = if InsideString myBools then parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideString =False} else parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideString =True}--if a[b-2] == "import" then parseType DoubleQuotationMarks{name=Nothing} myParseLine myBools else 
   where
-    when (myremainingTokens[i-1] == "import") $ smallPieceVector V.// [(V.length - 1 , DoubleQuotationMarks{name=Just (smallPieceVector V.! V.length)})] 
-parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['(']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine myBools{InsideParentheses =True}
+    when (myremainingTokens[i-1] == "import") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , DoubleQuotationMarks{name=Just (smallPieceVector V.! V.length)})] 
+parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['(']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideParentheses =True}
   where
-    when (myremainingTokens[i-1] == "func") $ smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
-parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@([')']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine myBools{InsideParentheses =False}
+    when (myremainingTokens[i-1] == "func") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
+parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@([')']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideParentheses =False}
   where
-    when (myremainingTokens[i-1] == "func") $ smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
+    when (myremainingTokens[i-1] == "func") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
 parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(x:xs),..} myBools
   | myremainingTokens[i-1] == "package" =parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , Package{name=Just (allTokens !! $ length allTokens)})]} myBools 
   -- | myremainingTokens[i-2] == "import" = smallPieceVector V.// [(V.length , Import{name=allTokens})]
@@ -135,7 +140,7 @@ optionsParser = Options
 
 -- 4. 程序入口
 main :: IO ()
-
-import Options.Applicative
-import qualified Data.Text as T
-import qualified Data.Text.IO as TIO
+main = do
+  -- execParser 会自动处理 --help 和 --version
+  opts <- execParser (info (optionsParser <**> helper) fullDesc)
+  runApp opts
