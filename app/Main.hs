@@ -87,23 +87,22 @@ parseType Nothing myParseLine@ParseLine{remainingTokens = (x:xs),..} myBools = p
 
 -- parseLine :: V.Vector Text SmallPiece -> [Text] -> [Text] -> Int -> [SmallPiece]
 parseLine :: ParseLine -> ParseLineBools -> [SmallPiece]
+parseLine myParseLine@ParseLine{..} myParseLineBools@ParseLineBools{InsideParentheses = True} = (Nothing,Text)
 parseLine myParseLine@ParseLine{remainingTokens = [],..} myParseLineBools = (Nothing,Text)
 parseLine myParseLine@ParseLine{remainingTokens = ("package":_),..} myBools = parseType (Just Package{name=Nothing}) myParseLine myBools
 parseLine myParseLine@ParseLine{remainingTokens = ("import":_),..} myBools = parseType (Just Import{name=Nothing}) myParseLine myBools
 parseLine myParseLine@ParseLine{remainingTokens = ("func":_),..} myBools = parseType (Just Func{name=Nothing}) myParseLine myBools
 parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['"']:_),..} myBools = if InsideString myBools then parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideString =False} else parseType (Just DoubleQuotationMarks{name=Nothing}) myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideString =True}--if a[b-2] == "import" then parseType DoubleQuotationMarks{name=Nothing} myParseLine myBools else 
   where
-    when (myremainingTokens[i-1] == "import") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , DoubleQuotationMarks{name=Just (smallPieceVector V.! V.length)})] 
+    if (myremainingTokens !! (i-1) == "import") then $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , DoubleQuotationMarks{name=Just $ smallPieceVector V.! V.length})] 
 parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(['(']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideParentheses =True}
-  where
-    when (myremainingTokens[i-1] == "func") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
 parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@([')']:_),..} myBools = parseType DoubleQuotationMarks{name=Nothing} myParseLine{smallPieceVector=smallPieceVector2} myBools{InsideParentheses =False}
   where
-    when (myremainingTokens[i-1] == "func") $ smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just (smallPieceVector V.! V.length)})] 
+    if (myremainingTokens !! (i-1) == "func") then smallPieceVector2 = smallPieceVector V.// [(V.length - 1 , Parentheses{name=Just $ name $ smallPieceVector V.! V.length})] else smallPieceVector2 = Nothing
 parseLine myParseLine@ParseLine{remainingTokens = myremainingTokens@(x:xs),..} myBools
-  | myremainingTokens[i-1] == "package" =parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , Package{name=Just (allTokens !! $ length allTokens)})]} myBools 
+  | myremainingTokens !! (i-1) == "package" =parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , Package{name=Just (allTokens !! $ length allTokens)})]} myBools 
   -- | myremainingTokens[i-2] == "import" = smallPieceVector V.// [(V.length , Import{name=allTokens})]
-  | myremainingTokens[i-1] == "func" = parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , Func{name=x})]} myBools 
+  | myremainingTokens !! (i-1) == "func" = parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , Func{name=x})]} myBools 
   | otherwise = parseType Nothing myParseLine{smallPieceVector=smallPieceVector V.// [(V.length , DoubleQuotationMarks{name=Just ( (smallPieceVector V.! V.length) ++ ' ' ++ x ) })]} myBools 
 
 parser' :: V.Vector Text SmallPiece -> [[Text]] -> [Maybe SmallPiece]
